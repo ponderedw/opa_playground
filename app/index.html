@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OPA Rego Playground</title>
+<link rel="stylesheet" href="/vendor/codemirror-5.65.21/codemirror.css">
+<script src="/vendor/codemirror-5.65.21/codemirror.js"></script>
+<script src="/vendor/codemirror-5.65.21/simple.js"></script>
+<script src="/vendor/codemirror-5.65.21/javascript.js"></script>
+<script src="/vendor/codemirror-5.65.21/yaml.js"></script>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 14px system-ui, sans-serif; color: #222 }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: #fafafa; border-bottom: 1px solid #ccc }
+  h1 { font-size: 18px; margin: 0 12px 0 0 }
+  button, select, input[type=text] { font: inherit; padding: 6px 10px; border: 1px solid #bbb; border-radius: 4px; background: #fff }
+  #query { width: 260px; font-family: monospace }
+  .spacer { flex: 1 }
+  main { flex: 1; min-height: 0; display: flex }
+  .col { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
+  .pane { min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden }
+  .split { flex: 0 0 7px; background: #ddd; touch-action: none; cursor: row-resize } main > .split { cursor: col-resize }
+  .split:hover, .split:focus-visible, .split.on { background: #1f7fc4; outline: none }
+  #drop { position: fixed; z-index: 10; pointer-events: none; background: #1f7fc455; border: 2px solid #1f7fc4 }
+  body.moving, body.moving * { cursor: grabbing !important; user-select: none }
+  .bar { cursor: grab; touch-action: none; user-select: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #6b6b6b; color: #fff; padding: 3px 8px; font-size: 13px; min-height: 30px }
+  .bar select { padding: 1px 4px; max-width: 65% }
+  .bar button { padding: 1px 8px }
+  .body { flex: 1; min-height: 0; overflow: auto }
+  .CodeMirror { height: 100%; font-size: 13px }
+  pre { margin: 0; padding: 8px; font: 13px/1.45 monospace; white-space: pre-wrap }
+  .add { background: #d8f5dc } .del { background: #fde0e0 } .err { color: #b00020 }
+  [hidden] { display: none !important }
+  [role=tab] { background: transparent; border-color: #bbb; color: #fff } [role=tab][aria-selected=true] { background: #fff; color: #222 }
+  .doc { padding: 4px 14px 14px } .doc h2 { font-size: 14px; margin: 16px 0 6px } .doc p { margin: 4px 0; color: #555 }
+  .doc table { border-collapse: collapse; width: 100% } .doc th, .doc td { text-align: left; vertical-align: top; padding: 5px 14px 5px 0; border-bottom: 1px solid #e3e3e3 }
+  .doc th { font-weight: 600; font-size: 12px; color: #555 } .doc code { font-size: 13px; overflow-wrap: anywhere }
+  .doc button { border: 0; padding: 0 6px 0 0; color: #1f6fab; background: none; cursor: pointer; text-decoration: underline }
+  .doc button.copy { float: right; border: 1px solid #bbb; padding: 2px 10px; color: #222; text-decoration: none }
+  .doc pre { background: #f5f5f5; border: 1px solid #e3e3e3; border-radius: 4px; clear: both }
+  #menu { position: relative } #menuItems { position: absolute; top: 110%; left: 0; z-index: 20; min-width: 230px; background: #fff; border: 1px solid #bbb; border-radius: 4px; box-shadow: 0 4px 14px #0003 }
+  #menuItems a { display: block; padding: 9px 14px; color: #222; text-decoration: none } #menuItems a:hover, #menuItems a:focus-visible { background: #eef5fb } #menuItems a[aria-current] { font-weight: 600 }
+  #compare { flex: 1; min-height: 0; display: flex; flex-direction: column } #compare .bar { cursor: default }
+  .sides { display: flex; min-height: 0 } .side { display: flex; flex-direction: column; min-width: 0; min-height: 0 } .sides > .split { cursor: col-resize }
+  .badge { background: #fff; color: #222; border-radius: 3px; padding: 0 7px; font-weight: 700 }
+  #compare .bar select { max-width: 45% }
+  .diff { border-collapse: collapse; width: 100%; table-layout: fixed; font: 12.5px/1.45 monospace } .diff td, .diff th { width: 50%; padding: 0 8px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left }
+  .diff td + td, .diff th + th { border-left: 1px solid #ccc } .diff th { font: 600 12px system-ui, sans-serif; padding: 4px 8px; border-bottom: 1px solid #ccc } .diff .skip td { color: #777; background: #f5f5f5 }
+  #cmpOut { padding: 0 8px 10px } #cmpOut h2 { font-size: 14px; margin: 12px 0 6px } #cmpOut p { margin: 10px 0 }
+  .cases { border-collapse: collapse; width: 100% } .cases th, .cases td { text-align: left; vertical-align: top; padding: 4px 10px 4px 6px; border-bottom: 1px solid #e3e3e3; font-size: 13px; overflow-wrap: anywhere }
+  .cases tr.pick { cursor: pointer } .cases tr.pick:hover { background: #f3f8fc } .cases tr.differs { background: #fff6e0 } .cases tr.chosen { outline: 2px solid #1f7fc4; outline-offset: -2px }
+  .totals { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 } .totals div { border: 1px solid #ddd; border-radius: 6px; padding: 8px 16px; min-width: 120px }
+  .totals b { display: block; font-size: 24px } .totals .same { background: #e9f7ec } .totals .different { background: #fff6e0 }
+  .cases td.num, .cases th.num { text-align: right; width: 110px }
+  #docs { flex: 1; min-height: 0; overflow: auto; padding: 0 max(20px, calc(100% - 1020px)) 30px 20px } #docs h2 { font-size: 16px; margin-top: 28px }
+  .none { color: #96520a }
+  .bad { background: #ffd6d6 } .bad .CodeMirror-linenumber { background: #b00020; color: #fff }
+  .badText { background: #fff0f0; color: #b00020; border-left: 3px solid #b00020; padding: 2px 8px; font: 12px system-ui, sans-serif }
+  .bar.failed { background: #b00020 } select.failed, input.failed { outline: 2px solid #b00020 }
+  .covered { background: #e6f7e8 } .missed { background: #fdeaea }
+  #notes { padding: 6px 12px; background: #fff6e0; border-bottom: 1px solid #e5d5a8; font-size: 13px } #notes div { margin: 2px 0 }
+</style>
+</head>
+<body>
+<header>
+  <div id="menu"><button id="menuButton" aria-label="Menu" aria-expanded="false" aria-controls="menuItems">☰</button>
+    <nav id="menuItems" hidden><a href="#playground">Playground</a><a href="#compare">Compare two versions</a><a href="#docs">API</a></nav></div>
+  <h1 id="title">OPA Rego Playground</h1>
+  <label class="onlyPlay">Query <input type="text" id="query" list="queries"></label>
+  <datalist id="queries"></datalist>
+  <span class="spacer"></span>
+  <label class="onlyPlay"><input type="checkbox" id="cov"> Coverage</label>
+  <button id="format" class="onlyPlay">Format</button>
+  <button id="reset" class="onlyPlay">Reset all edits</button>
+  <button id="resetLayout" class="onlyPlay">Reset layout</button>
+  <button id="logout">Log out</button>
+</header>
+<div id="notes" role="status" hidden></div>
+<main>
+  <div class="pane" data-pane="policy"><div class="bar" title="Drag to move this pane">POLICY <select id="policyFile" aria-label="Policy file"></select><span class="spacer"></span><span role="tablist"><button role="tab" id="tabCode" aria-selected="true">Code</button><button role="tab" id="tabUses" aria-selected="false">Used data</button></span></div><div class="body" id="policy"></div><div class="body doc" id="uses" hidden></div></div>
+  <div class="pane" data-pane="check"><div class="bar" title="Drag to move this pane">CHECK</div><div class="body"><pre id="lint"></pre></div></div>
+  <div class="pane" data-pane="input"><div class="bar" title="Drag to move this pane">INPUT <select id="example" aria-label="Input example"></select></div><div class="body" id="input"></div></div>
+  <div class="pane" data-pane="data"><div class="bar" title="Drag to move this pane">DATA <select id="dataFile" aria-label="Data file"></select></div><div class="body" id="data"></div></div>
+  <div class="pane" data-pane="output"><div class="bar" title="Drag to move this pane"><span id="outTitle">OUTPUT</span><span class="spacer"></span><label><input type="checkbox" id="diff" checked> Compare with saved version</label><span role="tablist"><button role="tab" id="tabResult" aria-selected="true">Result</button> <button role="tab" id="tabApi" aria-selected="false">API call</button></span></div><div class="body" id="result"><pre id="output"></pre></div><div class="body doc" id="api" hidden></div></div>
+</main>
+<section id="compare" hidden></section>
+<section id="docs" class="doc" hidden></section>
+<div id="drop" hidden></div>
+<script>
+CodeMirror.defineSimpleMode("rego", {start: [
+  {regex: /#.*/, token: "comment"},
+  {regex: /"(?:[^\\"]|\\.)*"|`[^`]*`/, token: "string"},
+  {regex: /\b(?:package|import|default|if|else|contains|in|every|some|not|with|as)\b/, token: "keyword"},
+  {regex: /\b(?:true|false|null)\b/, token: "atom"},
+  {regex: /\b(?:input|data)\b/, token: "variable-2"},
+  {regex: /\b\d+(?:\.\d+)?\b/, token: "number"},
+  {regex: /[A-Za-z_]\w*/, token: "variable"},
+]});
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const editor = (id, mode) => CodeMirror($(id), {mode, lineNumbers: true, tabSize: 4, indentUnit: 4});
+const ed = {policy: editor("policy", "rego"), input: editor("input", "application/json"), data: editor("data", "application/json")};
+const modeOf = file => /\.ya?ml$/.test(file) ? "text/x-yaml" : file.endsWith(".rego") ? "rego" : "application/json";
+let repo, edits, last, timer, seq = 0, loading = false;
+
+async function api(url, options) {
+  let r;
+  for (const wait of [300, 1000, 2500, 0]) {   // a restart or a busy moment: try again before giving up
+    try { r = await fetch(url, options); break; } catch (e) { if (!wait) throw e; await new Promise(done => setTimeout(done, wait)); }
+  }
+  if (r.status === 401) location.reload();   // session expired: show the login page
+  return r.json();
+}
+const post = (url, body) => api(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+const request = (src, input = ed.input.getValue()) => ({policies: src.policies, data: src.data, input, query: $("query").value, only_given_files: true});
+const exampleInput = () => JSON.stringify(repo.examples[$("example").value].input, null, 2);
+const isEdited = () => ["policies", "data"].some(g => Object.keys(repo[g]).some(f => edits[g][f] !== repo[g][f]));
+const show = r => r.error ? r.error : r.defined ? JSON.stringify(r.result, null, 2) : "undefined";
+
+function options(select, group) {
+  const current = select.value;
+  select.replaceChildren(...Object.keys(edits[group]).map(name =>
+    new Option(name + (edits[group][name] !== repo[group][name] ? "  ● edited" : "")
+      + (marksIn(group + "/" + name).length ? "  ✖ error" : ""), name)));
+  if (current in edits[group]) select.value = current;
+}
+// ── Errors in the editors ──
+const marksIn = file => (last?.now.marks || []).filter(m => m.file === file);
+const painted = {policy: [], input: [], data: []};
+function paintErrors(kind) {
+  const cm = ed[kind], file = {policy: "policies/" + $("policyFile").value, data: "data/" + $("dataFile").value, input: "input"}[kind];
+  paintMarks(cm, marksIn(file), painted[kind]);
+}
+function paintMarks(cm, marks, painted) {
+  cm.operation(() => {
+    for (const {line, note} of painted.splice(0)) { cm.removeLineClass(line, "wrap", "bad"); note.clear(); }
+    for (const m of marks) {
+      const row = Math.min(Math.max(m.row - 1, 0), cm.lastLine());
+      const line = cm.addLineClass(row, "wrap", "bad");
+      painted.push({line, note: cm.addLineWidget(line, el("div", m.message, {className: "badText"}))});
+    }
+  });
+  cm.getWrapperElement().closest(".pane").querySelector(".bar").classList.toggle("failed", marks.length > 0);
+}
+function open(kind) {
+  const group = kind === "policy" ? "policies" : "data";
+  const file = $(kind + "File").value;
+  loading = true;
+  ed[kind].setOption("mode", modeOf(file || (kind === "policy" ? ".rego" : ".json")));
+  ed[kind].setOption("readOnly", !(file in edits[group]));   // no file is loaded: there is nothing to edit
+  ed[kind].setValue(edits[group][file] ?? "");
+  loading = false;
+  paintErrors(kind);
+  if (kind === "policy") { paintCoverage(); renderUses(); }
+}
+function changed() { clearTimeout(timer); timer = setTimeout(run, 400); }
+
+function diffLines(a, b) {
+  const n = a.length, m = b.length, t = Array.from({length: n + 1}, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+    t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const out = []; let i = 0, j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i] === b[j]) { out.push([" ", a[i++]]); j++; }
+    else if (j >= m || (i < n && t[i + 1][j] >= t[i][j + 1])) out.push(["-", a[i++]]);
+    else out.push(["+", b[j++]]);
+  }
+  return out;
+}
+function render() {
+  if (!last) return;
+  const {now, base} = last, a = show(base), b = show(now), same = a === b;
+  $("outTitle").textContent = "OUTPUT" + (now.error ? " — error" : same ? " — same as saved version" : " — differs from saved version");
+  $("output").className = now.error ? "err" : "";
+  if (now.error || same || !$("diff").checked) $("output").textContent = b;
+  else {
+    const la = a.split("\n"), lb = b.split("\n");
+    const lines = la.length * lb.length > 4e6 ? lb.map(l => [" ", l]) : diffLines(la, lb);
+    $("output").replaceChildren(...lines.map(([sign, text]) => {
+      const div = document.createElement("div");
+      div.className = sign === "+" ? "add" : sign === "-" ? "del" : "";
+      div.textContent = sign + " " + text;
+      return div;
+    }));
+  }
+  $("lint").textContent = now.error ? "Fix the error first." : now.lint || "No violations (opa check --strict)";
+  $("query").classList.toggle("failed", !!now.error && !(now.marks || []).length);
+  options($("policyFile"), "policies"); options($("dataFile"), "data");
+  for (const kind in ed) paintErrors(kind);
+  paintCoverage();
+  renderUses();
+  renderApi();
+}
+function paintCoverage() {
+  ed.policy.operation(() => {
+    ed.policy.eachLine(l => { ed.policy.removeLineClass(l, "background"); });
+    const c = $("cov").checked && last && last.now.coverage && last.now.coverage[$("policyFile").value];
+    if (!c) return;
+    for (const [list, cls] of [[c.covered, "covered"], [c.not_covered, "missed"]])
+      for (const r of list || []) for (let i = r.start.row - 1; i < r.end.row; i++)
+        if (i < ed.policy.lineCount()) ed.policy.addLineClass(i, "background", cls);
+  });
+}
+// ── "Used data" tab ──
+const el = (tag, text, props) => Object.assign(document.createElement(tag), {textContent: text ?? ""}, props);
+const lookup = (value, path) => path.reduce((v, k) => v == null ? undefined : v[k], value);
+const pathText = path => path.map((p, i) => p === null ? "[…]" : (i ? "." : "") + p).join("");
+function showTab(uses) {
+  $("policy").hidden = uses; $("uses").hidden = !uses;
+  $("tabCode").setAttribute("aria-selected", !uses); $("tabUses").setAttribute("aria-selected", uses);
+  if (uses) renderUses(); else ed.policy.refresh();
+}
+function usesTable(columns, rows) {
+  const table = el("table"), head = el("tr");
+  head.append(...columns.map(c => el("th", c)));
+  table.append(head, ...rows.map(({cells, lines}) => {
+    const tr = el("tr"), last = el("td");
+    last.append(...lines.map(n => el("button", n, {title: "Go to line " + n, onclick: () => {
+      showTab(false); ed.policy.setCursor(n - 1, 0); ed.policy.scrollIntoView(null, 120); ed.policy.focus(); }})));
+    tr.append(...cells.map(c => { const td = el("td"); td.append(c); return td; }), last);
+    return tr;
+  }));
+  return table;
+}
+function preview(value) {
+  if (value === undefined) return el("span", "not set", {className: "none"});
+  const size = Array.isArray(value) ? value.length + " items" : value && typeof value === "object" ? Object.keys(value).length + " keys" : null;
+  const text = JSON.stringify(value);
+  return el("code", size && text.length > 60 ? size : text);
+}
+let usesSeq = 0;
+async function renderUses() {
+  if ($("uses").hidden) return;
+  const id = ++usesSeq, r = await post("/api/uses", {policy: ed.policy.getValue(), ...edits, only_given_files: true});
+  if (id !== usesSeq) return;
+  if (r.error) { $("uses").replaceChildren(el("p", r.error, {className: "err"})); return; }
+  let input; try { input = JSON.parse(ed.input.getValue()); } catch { /* shown as "not set" */ }
+  const out = [], pick = root => r.refs.filter(x => x.root === root);
+  const section = (title, columns, rows, empty) => out.push(el("h2", title), rows.length ? usesTable([...columns, "Lines"], rows) : el("p", empty));
+  const atRuntime = () => el("span", "decided at runtime");
+
+  section("Input", ["Field", "In current input"], pick("input").map(x => ({
+    cells: [el("code", pathText(["input", ...x.path])), x.path.includes(null) ? atRuntime() : preview(lookup(input, x.path))], lines: x.lines})), "This policy reads no input fields.");
+
+  const byFile = new Map();
+  for (const x of pick("data")) {
+    const key = x.files.join(", ");
+    if (!byFile.has(key)) byFile.set(key, []);
+    byFile.get(key).push(x);
+  }
+  if (!byFile.size) out.push(el("h2", "Data"), el("p", "This policy reads no data files directly."));
+  for (const [file, refs] of byFile) {
+    section(file ? "Data: " + file : "Data that is in no loaded file", ["Key", "Current value"], refs.map(x => ({
+      cells: [el("code", x.files.length === 1 ? (x.key.length ? pathText(x.key) : "(whole file)") : "data." + pathText(x.path)),
+        x.path.includes(null) ? atRuntime() : x.files.length > 1 ? el("span", "in several files") : x.value === undefined ? preview(undefined) : el("code", x.value)], lines: x.lines})));
+    if (file in edits.data) out.push(el("button", "Open in DATA pane", {onclick: () => { $("dataFile").value = file; open("data"); }}));
+  }
+  const other = pick("policy");
+  if (other.length) section("Other policies", ["Rule"], other.map(x => ({cells: [el("code", "data." + pathText(x.path))], lines: x.lines})));
+  $("uses").replaceChildren(...out);
+}
+// ── Layout: drag borders to resize, drag title bars to move ──
+// A list of columns, each with panes from top to bottom. Sizes are relative to the neighbours.
+const DEFAULT_LAYOUT = [
+  {size: 1, panes: [{id: "policy", size: 4}, {id: "check", size: 1}]},
+  {size: 1, panes: [{id: "input", size: 1}, {id: "data", size: 1.4}, {id: "output", size: 1.4}]},
+];
+const main = document.querySelector("main");
+const paneOf = Object.fromEntries([...main.querySelectorAll(".pane")].map(p => [p.dataset.pane, p]));
+let layout = clone(DEFAULT_LAYOUT);
+try {   // remembered in this browser only; ignored unless it holds every pane exactly once
+  const saved = JSON.parse(localStorage.getItem("layout")), ids = saved.flatMap(c => c.panes.map(p => p.id));
+  const sizes = saved.flatMap(c => [c.size, ...c.panes.map(p => p.size)]);
+  if (ids.sort().join() === Object.keys(paneOf).sort().join() && sizes.every(s => s > 0) && saved.every(c => c.panes.length)) layout = saved;
+} catch { /* nothing saved */ }
+function saveLayout() { try { localStorage.setItem("layout", JSON.stringify(layout)); } catch { /* storage is off */ } }
+
+function splitter(a, b, elA, elB, horizontal) {   // the border between two neighbours
+  const bar = el("div", "", {className: "split", tabIndex: 0, title: "Drag to resize"});
+  bar.setAttribute("role", "separator"); bar.setAttribute("aria-orientation", horizontal ? "vertical" : "horizontal");
+  const px = e => e.getBoundingClientRect()[horizontal ? "width" : "height"];
+  const resize = (first, total) => {
+    const min = Math.min(horizontal ? 160 : 60, total / 2), sum = a.size + b.size;
+    a.size = sum * Math.min(Math.max(first, min), total - min) / total; b.size = sum - a.size;
+    elA.style.flex = a.size + " 1 0"; elB.style.flex = b.size + " 1 0";
+  };
+  bar.onpointerdown = e => {
+    if (e.button) return;
+    e.preventDefault(); bar.setPointerCapture(e.pointerId); bar.classList.add("on");
+    const at = horizontal ? "clientX" : "clientY", start = e[at], first = px(elA), total = first + px(elB);
+    bar.onpointermove = m => resize(first + m[at] - start, total);
+    bar.onlostpointercapture = () => { bar.onpointermove = null; bar.classList.remove("on"); saveLayout(); };
+  };
+  bar.onkeydown = e => {
+    const step = {[horizontal ? "ArrowLeft" : "ArrowUp"]: -30, [horizontal ? "ArrowRight" : "ArrowDown"]: 30}[e.key];
+    if (step) { e.preventDefault(); resize(px(elA) + step, px(elA) + px(elB)); saveLayout(); }
+  };
+  return bar;
+}
+function renderLayout() {
+  const fill = (parent, items, elements, horizontal) => {
+    items.forEach((item, i) => elements[i].style.flex = item.size + " 1 0");
+    parent.replaceChildren(...items.flatMap((item, i) => i ? [splitter(items[i - 1], item, elements[i - 1], elements[i], horizontal), elements[i]] : [elements[i]]));
+  };
+  const columns = layout.map(c => { const col = el("div", "", {className: "col"}); fill(col, c.panes, c.panes.map(p => paneOf[p.id]), false); return col; });
+  fill(main, layout, columns, true);
+}
+// Editors must be told when their size changes.
+const resized = new ResizeObserver(entries => { for (const e of entries) e.target.querySelector(".CodeMirror")?.CodeMirror.refresh(); });
+for (const kind in ed) resized.observe($(kind));
+
+function movePane(id, targetId, side) {
+  const from = layout.find(c => c.panes.some(p => p.id === id)), to = layout.find(c => c.panes.some(p => p.id === targetId));
+  const pane = from.panes.find(p => p.id === id), target = to.panes.find(p => p.id === targetId);
+  from.panes.splice(from.panes.indexOf(pane), 1);
+  if (side === "left" || side === "right") {   // a new column that takes half of the target's
+    to.size /= 2;
+    layout.splice(layout.indexOf(to) + (side === "right"), 0, {size: to.size, panes: [{id, size: 1}]});
+  } else {
+    if (from !== to) pane.size = target.size /= 2;
+    to.panes.splice(to.panes.indexOf(target) + (side === "bottom"), 0, pane);
+  }
+  layout = layout.filter(c => c.panes.length);
+  renderLayout(); saveLayout();
+}
+function dropTarget(x, y, id) {
+  const pane = document.elementFromPoint(x, y)?.closest(".pane");
+  if (!pane || pane.dataset.pane === id) return null;
+  const {left, top, width, height} = pane.getBoundingClientRect(), fx = (x - left) / width, fy = (y - top) / height;
+  const side = fx < .2 ? "left" : fx > .8 ? "right" : fy < .5 ? "top" : "bottom";
+  const w = side === "left" || side === "right" ? width / 2 : width, h = side === "top" || side === "bottom" ? height / 2 : height;
+  return {id: pane.dataset.pane, side, box: {left: side === "right" ? left + w : left, top: side === "bottom" ? top + h : top, width: w, height: h}};
+}
+for (const [id, pane] of Object.entries(paneOf)) {
+  const bar = pane.querySelector(".bar");
+  bar.onpointerdown = e => {
+    if (e.button || e.target.closest("button, select, input, label")) return;
+    let target = null, moving = false;
+    const stop = drop => {
+      removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", cancel); removeEventListener("keydown", key);
+      document.body.classList.remove("moving"); $("drop").hidden = true;
+      if (drop && target) movePane(id, target.id, target.side);
+    };
+    const move = m => {
+      if (!moving && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 6) return;
+      moving = true; document.body.classList.add("moving");
+      target = dropTarget(m.clientX, m.clientY, id);
+      $("drop").hidden = !target;
+      if (target) for (const k in target.box) $("drop").style[k] = target.box[k] + "px";
+    };
+    const up = () => stop(true), cancel = () => stop(false), key = k => { if (k.key === "Escape") stop(false); };
+    addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", cancel); addEventListener("keydown", key);
+  };
+}
+$("resetLayout").onclick = () => { layout = clone(DEFAULT_LAYOUT); renderLayout(); saveLayout(); };
+renderLayout();
+
+// ── Calls to the playground's own API ──
+// Only files that differ from the saved ones are sent; the server fills in the rest.
+function changedOnly(src) {
+  const out = {};
+  for (const g of ["policies", "data"]) {
+    const files = Object.keys(src[g]).filter(f => src[g][f] !== repo[g][f]);
+    if (files.length) out[g] = Object.fromEntries(files.map(f => [f, f.endsWith(".json") ? parsed(src[g][f]) : src[g][f]]));
+  }
+  return out;
+}
+const parsed = text => { try { return JSON.parse(text); } catch { return text; } };
+function playgroundCurl(path, body, method = "POST") {
+  const head = `export PLAYGROUND_TOKEN="<your playground token>"\n\n`, auth = `  -H "Authorization: Bearer $PLAYGROUND_TOKEN"`;
+  if (method === "GET") return `${head}curl -s "${location.origin}${path}" \\\n${auth}`;
+  return `${head}curl -s "${location.origin}${path}" \\\n${auth} \\\n  -H "Content-Type: application/json" \\\n  --data-binary @- <<'JSON'\n${JSON.stringify(body, null, 2)}\nJSON`;
+}
+// Long inputs stay in files: jq puts them into the request.
+function playgroundCurlFiles(path, body, files) {
+  let json = JSON.stringify(body, null, 2);
+  for (const f of files) json = json.replace(`"@${f}"`, () => "$" + f);
+  return `export PLAYGROUND_TOKEN="<your playground token>"\n\n# ${files.map(f => f + ".json").join(" and ")}: your input files\njq -n ${files.map(f => `--rawfile ${f} ${f}.json`).join(" ")} '${json.replaceAll("'", "'\\''")}' |\ncurl -s "${location.origin}${path}" \\\n  -H "Authorization: Bearer $PLAYGROUND_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  --data-binary @-`;
+}
+function codeBlock(title, code) { const b = el("button", "Copy", {className: "copy"}); b.onclick = () => copy(code, b); return [b, el("h2", title), el("pre", code)]; }
+
+// ── "API call" tab ──
+// data.orders.allow → /v1/data/orders/allow. OPA only answers plain paths under data.
+function apiPath(query) {
+  const q = query.trim();
+  if (!/^data(\.[A-Za-z_]\w*|\["[^"\\\/]+"\]|\[\d+\])*$/.test(q)) return null;
+  return "/v1/data" + [...q.slice(4).matchAll(/\.(\w+)|\["([^"]+)"\]|\[(\d+)\]/g)].map(m => "/" + encodeURIComponent(m[1] ?? m[2] ?? m[3])).join("");
+}
+function python(v, pad = "") {
+  const inner = pad + "    ", list = (open, items, close) => items.length ? open + "\n" + items.map(i => inner + i + ",\n").join("") + pad + close : open + close;
+  if (v === null) return "None";
+  if (typeof v === "boolean") return v ? "True" : "False";
+  if (Array.isArray(v)) return v.every(x => typeof x !== "object") ? "[" + v.map(x => python(x)).join(", ") + "]" : list("[", v.map(x => python(x, inner)), "]");
+  if (typeof v === "object") return list("{", Object.entries(v).map(([k, x]) => JSON.stringify(k) + ": " + python(x, inner)), "}");
+  return JSON.stringify(v);
+}
+function copy(text, button) {
+  const area = el("textarea", "", {value: text});   // navigator.clipboard does not exist on plain http
+  document.body.append(area); area.select();
+  button.textContent = document.execCommand("copy") ? "Copied" : "Copy failed";
+  area.remove(); setTimeout(() => button.textContent = "Copy", 1500);
+}
+// OPA_URL, or else OPA's usual port on this host.
+const opaOrigin = () => repo.opa_url || "http://" + location.hostname + ":8181";
+function renderApi() {
+  if ($("api").hidden || !last) return;
+  const stop = text => $("api").replaceChildren(el("p", text));
+  const path = apiPath($("query").value), text = ed.input.getValue();
+  const own = codeBlock(isEdited() ? "Playground API, with your edits" : "Playground API", playgroundCurl("/api/eval", {query: $("query").value, input: parsed(text), ...changedOnly(edits)}));
+  if (!path) return $("api").replaceChildren(el("p", "This query has no OPA address. OPA only answers plain paths that start with data, for example " + repo.default_query + ". The playground API answers any query."), ...own);
+  let input; try { input = JSON.parse(text); } catch { return stop("Fix the INPUT first."); }
+  const {api} = last, url = opaOrigin() + path;
+  const curl = `export OPA_TOKEN="<your OPA client token>"\n\ncurl -s -X POST "${url}" \\\n  -H "Authorization: Bearer $OPA_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '${('{"input": ' + text.trim() + "}").replaceAll("'", "'\\''")}'`;
+  const py = `import os\nimport requests\n\nresponse = requests.post(\n    "${url}",\n    headers={"Authorization": f"Bearer {os.environ['OPA_TOKEN']}"},\n    json={"input": ${python(input, "    ")}},\n    timeout=10,\n)\nresponse.raise_for_status()\nresult = response.json()["result"]\nprint(result)`;
+  $("api").replaceChildren(
+    ...(isEdited() ? [el("p", "You edited the policy or data here. OPA does not see those edits: it answers from the saved version, as shown under Response. To include them, use the playground API below.", {className: "none"})] : []),
+    ...codeBlock("curl", curl), ...codeBlock("Python", py), el("h2", "Response"),
+    el("pre", api.error ? api.error : JSON.stringify(api.defined ? {result: api.result} : {}, null, 2)),
+    el("p", "OPA puts every answer inside \"result\" and may add a decision_id. If your OPA checks tokens, it returns 401 without a valid one. The playground token is not an OPA token."), ...own);
+}
+function showApi(api) {
+  $("result").hidden = api; $("api").hidden = !api;
+  $("tabResult").setAttribute("aria-selected", !api); $("tabApi").setAttribute("aria-selected", api);
+  renderApi();
+}
+$("tabResult").onclick = () => showApi(false); $("tabApi").onclick = () => showApi(true);
+$("tabCode").onclick = () => showTab(false); $("tabUses").onclick = () => showTab(true);
+
+// Without examples there is one empty input, so the rest of the page needs no special case.
+function received(files) {
+  if (!files.examples.length) files.examples = [{group: "Examples", name: "Empty input", input: {}}];
+  $("notes").replaceChildren(...files.notes.map(n => el("div", n))); $("notes").hidden = !files.notes.length;
+  $("queries").replaceChildren(...files.queries.map(q => new Option(q)));
+  return files;
+}
+async function run() {
+  clearTimeout(timer);
+  const id = ++seq;
+  try {
+    // base = everything as saved, including the example's input. api = what the real API answers for the current input.
+    const current = post("/api/eval", request(edits));
+    const [now, base, api] = await Promise.all([current, post("/api/eval", request(repo, exampleInput())),
+      isEdited() ? post("/api/eval", request(repo)) : current]);
+    if (id !== seq) return;   // a newer evaluation is running
+    last = {now, base, api};
+  } catch { last = {now: {error: "Playground server is not reachable"}, base: {}, api: {}}; }
+  render();
+}
+// Examples come from EXAMPLES_FILE; edits to them are never saved.
+function listExamples(select) {
+  const groups = new Map();
+  repo.examples.forEach((e, i) => {
+    if (!groups.has(e.group)) groups.set(e.group, Object.assign(document.createElement("optgroup"), {label: e.group}));
+    groups.get(e.group).append(new Option(e.name, i));
+  });
+  select.replaceChildren(...groups.values());
+}
+function loadExample() {
+  const e = repo.examples[$("example").value];
+  $("query").value = e.query || repo.default_query;
+  if (e.policy in edits.policies) $("policyFile").value = e.policy;
+  if (e.data in edits.data) $("dataFile").value = e.data;
+  open("policy"); open("data");
+  loading = true; ed.input.setValue(exampleInput()); loading = false;
+  run();
+}
+for (const [kind, group] of [["policy", "policies"], ["data", "data"]]) {
+  ed[kind].on("change", () => {
+    if (loading) return;
+    edits[group][$(kind + "File").value] = ed[kind].getValue();
+    options($(kind + "File"), group); changed();
+  });
+  $(kind + "File").onchange = () => open(kind);
+}
+ed.input.on("change", () => { if (!loading) changed(); });
+$("query").oninput = changed; $("example").onchange = loadExample;
+$("diff").onchange = render; $("cov").onchange = paintCoverage;
+$("reset").onclick = () => {
+  edits = clone({policies: repo.policies, data: repo.data});
+  options($("policyFile"), "policies"); options($("dataFile"), "data"); loadExample();
+};
+$("format").onclick = async () => {
+  const r = await post("/api/fmt", {policy: ed.policy.getValue()});
+  if (r.error) $("lint").textContent = r.error; else ed.policy.setValue(r.policy);
+};
+$("logout").onclick = async () => { await post("/api/logout", {}); location.reload(); };
+// ── Compare page: two versions (A and B) of policy, data and input ──
+const sides = {};
+let pairs = [], chosen = 0, diffTab = "Result", compareSeq = 0, compareTimer;
+
+function buildSide(name) {
+  const side = sides[name] = {name, painted: {file: [], input: []}, loading: false, result: null};
+  const button = (text, title, onclick) => el("button", text, {title, onclick});
+  const picker = (accept, use) => {
+    const input = el("input", "", {type: "file", accept, hidden: true});
+    input.onchange = async () => { const f = input.files[0]; input.value = ""; if (f) use(await f.text(), f.name); };
+    return input;
+  };
+  const other = name === "A" ? "B" : "A";
+  const pane = (label, select, tools) => {
+    const p = el("div", "", {className: "pane"}), bar = el("div", "", {className: "bar"}), body = el("div", "", {className: "body"});
+    bar.append(el("span", name, {className: "badge"}), label, select, el("span", "", {className: "spacer"}), ...tools);
+    p.append(bar, body); return [p, body];
+  };
+  side.file = el("select", "", {title: "Policy or data file"}); side.file.setAttribute("aria-label", `${name}: policy or data file`);
+  side.example = el("select"); side.example.setAttribute("aria-label", `${name}: input`);
+  const loadCode = picker(".rego,.json,.yaml,.yml", (text, file) => {
+    // A policy goes into the file with the same package, so it replaces that policy instead of clashing with it.
+    const isData = !file.endsWith(".rego"), pkg = t => t.match(/^\s*package\s+([^\s#]+)/m)?.[1];
+    const match = isData ? null : Object.keys(side.policies).find(f => pkg(side.policies[f]) === pkg(text));
+    if (match) side.file.value = "policies/" + match;
+    else if (isData !== side.file.value.startsWith("data/")) {
+      alert(isData ? "To load a data file, first choose which data file it replaces. To load an input, use the button in the INPUT bar."
+        : "No policy here has the same package as this file. Choose the policy it should replace first."); return;
+    }
+    putFile(side, text); openFile(side); compareNow();
+  });
+  const loadInput = picker(".json", (text, file) => {
+    // The editor cannot handle one very long line.
+    if (/[^\n]{20000}/.test(text)) try { text = JSON.stringify(JSON.parse(text), null, 2); } catch { /* shown as an error */ }
+    setInput(side, text, "File: " + file); compareNow(); });
+  const [top, topBody] = pane("POLICY", side.file, [loadCode, button("Load file", "Load a .rego policy, or a .json or .yaml file when a data file is selected", () => loadCode.click()),
+    button("Copy from " + other, `Use the policies and data of ${other}`, () => { side.policies = {...sides[other].policies}; side.data = {...sides[other].data}; side.file.value = sides[other].file.value; openFile(side); compareNow(); })]);
+  const [bottom, bottomBody] = pane("INPUT", side.example, [loadInput, button("Load file", "Load a .json file with one input or many", () => loadInput.click()),
+    button("Copy from " + other, `Use the input of ${other}`, () => { setInput(side, sides[other].input.getValue(), sides[other].custom || "Copied from " + other); compareNow(); })]);
+  side.code = CodeMirror(topBody, {mode: "rego", lineNumbers: true, tabSize: 4, indentUnit: 4});
+  side.input = CodeMirror(bottomBody, {mode: "application/json", lineNumbers: true, tabSize: 2, indentUnit: 2});
+  side.file.onchange = () => openFile(side);
+  side.example.onchange = () => {
+    if (side.example.value.startsWith("all:")) {   // the same list on both sides, so only the policy and data differ
+      const group = side.example.value, list = repo.examples.filter(e => "all:" + e.group === group).map(e => ({name: e.name, input: e.input}));
+      for (const n in sides) { setInput(sides[n], JSON.stringify(list, null, 2)); sides[n].example.value = group; }
+      compareNow(); return;
+    }
+    if (side.example.value !== "custom") { setInput(side, JSON.stringify(repo.examples[side.example.value].input, null, 2)); compareNow(); }
+  };
+  side.code.on("change", () => { if (!side.loading) { putFile(side, side.code.getValue()); compareLater(); } });
+  side.input.on("change", () => { if (!side.loading) compareLater(); });
+  const box = el("div", "", {className: "side"}), a = {size: 1.7}, b = {size: 1};
+  top.style.flex = a.size + " 1 0"; bottom.style.flex = b.size + " 1 0";
+  box.append(top, splitter(a, b, top, bottom, false), bottom);
+  resized.observe(topBody); resized.observe(bottomBody);
+  return box;
+}
+function putFile(side, text) { if (!side.file.value) return; const [group, ...path] = side.file.value.split("/"); side[group][path.join("/")] = text; }
+function openFile(side) {
+  const [group, ...path] = side.file.value.split("/");
+  side.loading = true;
+  side.code.setOption("mode", modeOf(side.file.value));
+  side.code.setOption("readOnly", !side.file.value);
+  side.code.setValue(side[group]?.[path.join("/")] ?? "");
+  side.loading = false;
+  paintSide(side);
+}
+function setInput(side, text, custom) {   // custom: where a text that is not an example came from
+  side.custom = custom; side.loading = true; side.input.setValue(text); side.loading = false;
+  side.example.querySelector("option[value=custom]")?.remove();
+  if (custom) { side.example.prepend(new Option(custom, "custom")); side.example.value = "custom"; }
+}
+function listFiles(side) {
+  const current = side.file.value, bad = new Set((side.result?.marks || []).map(m => m.file));
+  side.file.replaceChildren(...[["policies", "Policies"], ["data", "Data"]].map(([group, label]) => {
+    const g = el("optgroup", "", {label});
+    g.append(...Object.keys(side[group]).map(f => new Option(f + (side[group][f] !== repo[group][f] ? "  ● edited" : "") + (bad.has(group + "/" + f) ? "  ✖ error" : ""), group + "/" + f)));
+    return g;
+  }));
+  if (current) side.file.value = current;
+}
+function paintSide(side) {
+  const marks = side.result?.marks || [];
+  paintMarks(side.code, marks.filter(m => m.file === side.file.value), side.painted.file);
+  paintMarks(side.input, marks.filter(m => m.file === "input"), side.painted.input);
+}
+function startCompare() {
+  const bar = el("div", "", {className: "bar"}), query = el("input", "", {type: "text", id: "cmpQuery", value: repo.examples[0].query || repo.default_query});
+  query.setAttribute("list", "queries"); query.style.cssText = "width:260px;font-family:monospace;padding:2px 6px";
+  query.oninput = compareLater;
+  const label = el("label", "Query "); label.append(query);
+  const from = el("button", "Put my playground edits in B", {onclick: () => {
+    Object.assign(sides.B, clone({policies: edits.policies, data: edits.data})); listFiles(sides.B); if ($("policyFile").value) sides.B.file.value = "policies/" + $("policyFile").value;
+    openFile(sides.B); setInput(sides.B, ed.input.getValue(), "From the playground"); compareNow(); }, title: "Copies policy, data and input from the Playground page into B"});
+  const reset = el("button", "Reset both", {onclick: () => { for (const n in sides) resetSide(sides[n]); chosen = 0; compareNow(); }});
+  bar.append(label, el("span", "", {className: "spacer"}), from, reset);
+
+  const two = el("div", "", {className: "sides"}), A = buildSide("A"), B = buildSide("B"), l = {size: 1}, r = {size: 1};
+  A.style.flex = B.style.flex = "1 1 0"; two.append(A, splitter(l, r, A, B, true), B);
+  const out = el("div", "", {className: "pane"}), outBar = el("div", "", {className: "bar"}), tabs = el("span");
+  tabs.id = "cmpTabs"; tabs.setAttribute("role", "tablist");
+  tabs.append(...["Summary", "Result", "Input", "Policy", "Data", "API call"].flatMap(t => { const b = el("button", t, {onclick: () => { diffTab = t; renderCompare(); }}); b.setAttribute("role", "tab"); b.dataset.tab = t; return [b, " "]; }));
+  outBar.append(el("span", "DIFFERENCES", {id: "cmpTitle"}), el("span", "", {className: "spacer"}), tabs);
+  out.append(outBar, el("div", "", {className: "body", id: "cmpOut"}));
+  const t = {size: 1.5}, u = {size: 1}; two.style.flex = "1.5 1 0"; out.style.flex = "1 1 0";
+  $("compare").append(bar, two, splitter(t, u, two, out, false), out);
+  for (const n in sides) {
+    listExamples(sides[n].example);
+    const many = el("optgroup", "", {label: "Many inputs (sets A and B)"});
+    for (const group of new Set(repo.examples.map(e => e.group))) {
+      const size = repo.examples.filter(e => e.group === group).length;
+      if (size > 1) many.append(new Option(`All ${group} examples (${size})`, "all:" + group));
+    }
+    if (many.children.length) sides[n].example.prepend(many);
+    resetSide(sides[n]);
+  }
+}
+function resetSide(side) {
+  Object.assign(side, clone({policies: repo.policies, data: repo.data}), {result: null});
+  listFiles(side);
+  const e = repo.examples[0]; side.file.value = e.policy in repo.policies ? "policies/" + e.policy : side.file.options[0]?.value ?? "";
+  openFile(side); side.example.value = "0"; setInput(side, JSON.stringify(e.input, null, 2));
+}
+function compareLater() { clearTimeout(compareTimer); compareTimer = setTimeout(compareNow, 400); }
+// Many inputs are sent in batches, so the size of the file does not matter.
+const BATCH = 1000, BATCH_BYTES = 2e6, MAX_BODY = 10 * 1024 * 1024;   // MAX_BODY: same as in server.py
+function batches(text) {
+  let list; try { list = JSON.parse(text); } catch { return [text]; }   // the server says where the JSON is broken
+  if (list && !Array.isArray(list)) list = [list.calls, list.inputs].find(Array.isArray);
+  if (!list || (list.length <= BATCH && text.length <= BATCH_BYTES)) return [text];
+  const out = []; let now = [], size = 0;
+  for (const item of list) {
+    const json = JSON.stringify(item);
+    if (now.length && (now.length === BATCH || size + json.length > BATCH_BYTES)) { out.push(now); now = []; size = 0; }
+    now.push(json); size += json.length;
+  }
+  if (now.length) out.push(now);
+  return out.map(b => "[" + b.join(",") + "]");
+}
+async function evaluateSide(side, id) {
+  const {policies, data} = side, query = $("cmpQuery").value, parts = batches(side.input.getValue()), cases = [];
+  for (const [i, input] of parts.entries()) {
+    if (id !== compareSeq) return {};   // a newer comparison has started
+    if (parts.length > 1) { side.progress = Math.round(i / parts.length * 100); $("cmpTitle").textContent = `DIFFERENCES — running, ${Math.min(...Object.values(sides).map(s => s.progress ?? 100))}%`; }
+    const body = {policies, data, input, query, only_given_files: true};
+    if (new Blob([JSON.stringify(body)]).size > MAX_BODY) return {error: "One input, or the policy and data together, is larger than 10 MB", notQuery: true};
+    let r; try { r = await post("/api/eval-many", body); } catch { return {error: "The playground server did not answer. Check that it is running, then change anything to try again.", notQuery: true}; }
+    if (r.error) return r;
+    for (const c of r.cases) cases.push(c);
+  }
+  side.progress = 100;
+  return {cases};
+}
+async function compareNow() {
+  clearTimeout(compareTimer);
+  const id = ++compareSeq;
+  for (const n in sides) sides[n].progress = undefined;
+  const results = await Promise.all([evaluateSide(sides.A, id), evaluateSide(sides.B, id)]);
+  if (id !== compareSeq) return;
+  [sides.A.result, sides.B.result] = results;
+  for (const n in sides) { listFiles(sides[n]); paintSide(sides[n]); }
+  const wasMany = pairs.length > 1;
+  pairs = pairUp(results[0].cases || [], results[1].cases || []);
+  caseFilter = null;
+  if (!wasMany && pairs.length > 1 && diffTab === "Result") diffTab = "Summary";
+  renderCompare();
+}
+const sorted = v => Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v;
+const pretty = v => JSON.stringify(sorted(v), null, 2);
+const answer = c => !c ? "not in this file" : c.defined ? pretty(c.result) : "undefined";
+const who = c => {
+  if (c?.name) return String(c.name);
+  const values = repo.case_id_paths.map(p => c && lookup(c.input, p.replace(/^input\./, "").split(".")));
+  return values[0] == null ? null : values.filter(v => v != null).map(v => typeof v === "string" ? v : JSON.stringify(sorted(v))).join(" · ");
+};
+// One input per side: compare them whoever they are. Many: match by name, then CASE_ID_PATHS, or by position when that is not possible.
+function pairUp(a, b) {
+  const byKey = list => { const m = new Map(list.map(c => [who(c), c])); return m.size === list.length && !m.has(null) ? m : null; };
+  const ma = byKey(a), mb = byKey(b);
+  if ((a.length > 1 || b.length > 1) && ma && mb && [...ma.keys()].some(k => mb.has(k)))
+    return [...new Set([...ma.keys(), ...mb.keys()])].map(k => ({name: k, a: ma.get(k), b: mb.get(k)}));
+  return Array.from({length: Math.max(a.length, b.length)}, (_, i) => {
+    const [x, y] = [who(a[i]), who(b[i])];
+    return {name: x && y && x !== y ? `A: ${x}, B: ${y}` : x || y || "Input " + (i + 1), a: a[i], b: b[i]};
+  });
+}
+function diffTable(a, b) {   // side by side, long equal parts folded
+  const la = a.split("\n"), lb = b.split("\n");
+  let start = 0, end = 0;
+  while (start < Math.min(la.length, lb.length) && la[start] === lb[start]) start++;
+  while (end < Math.min(la.length, lb.length) - start && la.at(-1 - end) === lb.at(-1 - end)) end++;
+  const ma = la.slice(start, la.length - end), mb = lb.slice(start, lb.length - end);
+  const middle = ma.length * mb.length > 4e6 ? [...ma.map(l => ["-", l]), ...mb.map(l => ["+", l])] : diffLines(ma, mb);
+  const lines = [...la.slice(0, start).map(l => [" ", l]), ...middle, ...la.slice(la.length - end).map(l => [" ", l])];
+  const rows = []; let left = [], right = [];
+  const flush = () => { for (let i = 0; i < Math.max(left.length, right.length); i++) rows.push([left[i], right[i], true]); left = []; right = []; };
+  for (const [sign, text] of lines) { if (sign === "-") left.push(text); else if (sign === "+") right.push(text); else { flush(); rows.push([text, text, false]); } }
+  flush();
+  const table = el("table", "", {className: "diff"}), head = el("tr"); head.append(el("th", "A"), el("th", "B")); table.append(head);
+  const near = rows.map(() => false); rows.forEach((r, i) => { if (r[2]) for (let j = Math.max(0, i - 3); j <= i + 3 && j < rows.length; j++) near[j] = true; });
+  for (let i = 0; i < rows.length; i++) {
+    let skip = 0; while (i + skip < rows.length && !near[i + skip]) skip++;
+    const tr = el("tr");
+    if (skip > 4) { const td = el("td", `… ${skip} identical lines`, {colSpan: 2}); tr.className = "skip"; tr.append(td); i += skip - 1; }
+    else { const [x, y, changed] = rows[i]; tr.append(el("td", x ?? "", {className: changed && x !== undefined ? "del" : ""}), el("td", y ?? "", {className: changed && y !== undefined ? "add" : ""})); }
+    table.append(tr);
+  }
+  return table;
+}
+function compareCall(failed) {
+  if (failed) return [el("p", "Fix the error first. It is shown in the Result tab.")];
+  const {A, B} = sides, [a, b] = [A, B].map(s => s.input.getValue()), shared = a === b, long = a.length + b.length > 100000;
+  const body = {query: $("cmpQuery").value};
+  if (pairs.length > 1 && groupBy.includes(":")) body.group_by = groupBy.replace(/:(?=.)/, ".").replace(/:$/, "");
+  const text = (value, file) => long ? "@" + file : parsed(value);
+  if (shared) body.input = text(a, "input");
+  body.a = {...(shared ? {} : {input: text(a, "input_a")}), ...changedOnly(A)};
+  body.b = {...(shared ? {} : {input: text(b, "input_b")}), ...changedOnly(B)};
+  const out = codeBlock("This comparison as an API call", long ? playgroundCurlFiles("/api/compare", body, shared ? ["input"] : ["input_a", "input_b"]) : playgroundCurl("/api/compare", body));
+  out.push(el("p", "Only the files you changed are sent. The server uses the saved version for everything else. All calls: ☰ → API."));
+  if (!long) {
+    const pre = el("pre", "Loading…"); out.push(el("h2", "Response"), pre);
+    post("/api/compare", body).then(r => { pre.textContent = JSON.stringify(r, null, 2); }, () => { pre.textContent = "The playground server did not answer."; });
+  }
+  const box = el("div", "", {className: "doc"}); box.append(...out);
+  return [box];
+}
+function renderCompare() {
+  if (diffTab === "Summary" && pairs.length < 2 && !sides.A.result?.error && !sides.B.result?.error) diffTab = "Result";
+  const {A, B} = sides, changedFiles = g => Object.keys({...A[g], ...B[g]}).filter(f => A[g][f] !== B[g][f]);
+  const failed = [A, B].filter(s => s.result?.error);
+  const differs = p => answer(p.a) !== answer(p.b), count = pairs.filter(differs).length;
+  const inputDiffers = p => pretty(p.a?.input ?? null) !== pretty(p.b?.input ?? null);
+  const flags = {Summary: false, Result: count > 0, Input: failed.length ? A.input.getValue() !== B.input.getValue() : pairs.some(inputDiffers), Policy: changedFiles("policies").length > 0, Data: changedFiles("data").length > 0};
+  for (const b of $("cmpTabs").querySelectorAll("button")) { b.textContent = b.dataset.tab + (flags[b.dataset.tab] ? " ●" : ""); b.setAttribute("aria-selected", b.dataset.tab === diffTab); if (b.dataset.tab === "Summary") b.hidden = pairs.length < 2 && diffTab !== "Summary"; }
+  $("cmpTitle").textContent = failed.length ? "DIFFERENCES — error in " + failed.map(s => s.name).join(" and ")
+    : pairs.length > 1 ? `DIFFERENCES — ${count} of ${pairs.length} results differ` : "DIFFERENCES — results are " + (count ? "different" : "the same");
+  $("cmpQuery").classList.toggle("failed", failed.some(s => !s.result.marks?.length && !s.result.notQuery));
+  chosen = Math.min(chosen, Math.max(pairs.length - 1, 0));
+  const out = [], pair = pairs[chosen], many = pairs.length > 1;
+  if (diffTab === "API call") out.push(...compareCall(failed.length > 0));
+  else if (diffTab === "Policy" || diffTab === "Data") {
+    const g = diffTab === "Policy" ? "policies" : "data", files = changedFiles(g);
+    if (!files.length) out.push(el("p", `A and B use the same ${diffTab === "Policy" ? "policies" : "data"}.`));
+    for (const f of files) out.push(el("h2", f), diffTable(A[g][f] ?? "", B[g][f] ?? ""));
+  } else if (failed.length) out.push(...failed.map(s => el("pre", `${s.name}: ${s.result.error}`, {className: "err"})));
+  else if (!pair) out.push(el("p", "The input files hold no inputs."));
+  else if (diffTab === "Summary") out.push(summary(differs));
+  else if (diffTab === "Input") {
+    const inputText = c => c ? pretty(c.input) : "not in this file", changed = pairs.filter(inputDiffers);
+    if (many && changed.length) out.push(el("p", `${changed.length.toLocaleString()} of ${pairs.length.toLocaleString()} inputs differ.`));
+    if (!changed.length) out.push(el("p", many ? `All ${pairs.length.toLocaleString()} inputs are the same in A and B.` : "The input is the same in A and B."));
+    for (const p of changed.slice(0, 50)) out.push(...(many ? [el("h2", p.name)] : []), diffTable(inputText(p.a), inputText(p.b)));
+    if (changed.length > 50) out.push(el("p", `Showing the first 50 of ${changed.length.toLocaleString()}.`));
+  } else {
+    out.push(many ? casesTable(differs) : diffTable(answer(pair.a), answer(pair.b)));
+  }
+  const top = $("cmpOut").scrollTop; $("cmpOut").replaceChildren(...out); $("cmpOut").scrollTop = top;
+}
+let groupBy = "changes", caseFilter = null;
+const cut = (text, n) => text.length > n ? text.slice(0, n) + "…" : text;
+// {"user": {"role": "x"}} → "user.role" = "x". Lists count as one value. Works for any policy.
+function flatten(value, path = "", out = new Map()) {
+  if (value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length) for (const k in value) flatten(value[k], path ? path + "." + k : k, out);
+  else out.set(path, typeof value === "string" && value ? value : JSON.stringify(value));
+  return out;
+}
+function fieldsOf(pairs) {
+  const seen = {input: new Map(), result: new Map()};
+  for (const p of pairs) {
+    p.flat ??= Object.fromEntries(["a", "b"].map(s => [s, p[s] && {input: flatten(sorted(p[s].input)), result: p[s].defined ? flatten(sorted(p[s].result)) : new Map([["", "undefined"]])}]));
+    for (const s of ["a", "b"]) for (const kind in seen) for (const [f, v] of p.flat[s]?.[kind] || []) {
+      if (!seen[kind].has(f)) seen[kind].set(f, new Set());
+      seen[kind].get(f).add(v);
+    }
+  }
+  // Leave out input fields that are different for everyone, such as an ID: grouping by them says nothing.
+  return {result: [...seen.result.keys()].sort(), input: [...seen.input].filter(([, v]) => pairs.length < 3 || v.size < pairs.length).map(([f]) => f).sort()};
+}
+// "Summary" tab: how many results are the same and how many are different.
+function summary(differs) {
+  const box = el("div"), different = pairs.filter(differs).length, percent = n => Math.round(n / pairs.length * 1000) / 10 + "%";
+  const total = (n, text, cls) => { const d = el("div", "", {className: cls}); d.append(el("b", n.toLocaleString()), text); return d; };
+  const totals = el("div", "", {className: "totals"});
+  totals.append(total(pairs.length, "inputs", ""), total(pairs.length - different, `same (${percent(pairs.length - different)})`, "same"), total(different, `different (${percent(different)})`, "different"));
+  box.append(totals);
+  const fields = fieldsOf(pairs), choice = el("select", "", {id: "groupBy", onchange: () => { groupBy = choice.value; renderCompare(); }});
+  choice.append(new Option("Which result fields differ", "changes"));
+  for (const [side, label] of [["result", "Result field"], ["input", "Input field"]]) {
+    const g = el("optgroup", "", {label});
+    g.append(...fields[side].map(f => new Option(f || "(whole result)", side + ":" + f)));
+    if (g.children.length) choice.append(g);
+  }
+  if (![...choice.options].some(o => o.value === groupBy)) groupBy = "changes";
+  choice.value = groupBy;
+  const label = el("label", "Group by "); label.append(choice); box.append(label);
+
+  const [side, field] = groupBy.split(/:(.*)/s), groups = new Map();
+  const add = (key, p) => { if (!groups.has(key)) groups.set(key, []); groups.get(key).push(p); };
+  for (const p of pairs) {
+    if (side === "changes") { if (differs(p)) for (const f of !p.a ? ["(input only in B)"] : !p.b ? ["(input only in A)"] : fields.result.filter(f => p.flat.a.result.get(f) !== p.flat.b.result.get(f))) add(f || "(whole result)", p); }
+    else {
+      const [a, b] = ["a", "b"].map(s => p[s] ? p.flat[s][side].get(field) ?? "(not set)" : null);
+      add(a === null ? b + " (only in B)" : b === null ? a + " (only in A)" : a === b ? a : a + "  →  " + b, p);
+    }
+  }
+  const rows = [...groups].map(([key, list]) => ({key, list, different: list.filter(differs).length})).sort((x, y) => y.different - x.different || y.list.length - x.list.length);
+  const table = el("table", "", {className: "cases"}), changes = side === "changes", head = el("tr");
+  head.append(el("th", changes ? "Field" : (field || "(whole result)") + " (A → B when they differ)"), ...(changes ? ["Different"] : ["Inputs", "Same", "Different"]).map(h => el("th", h, {className: "num"})));
+  table.append(head);
+  for (const r of rows.slice(0, 200)) {
+    const open = () => { caseFilter = {text: (changes ? "" : field + ": ") + cut(r.key, 80), only: new Set(r.list)}; onlyDifferent = r.different > 0; chosen = pairs.indexOf(r.list.find(differs) || r.list[0]); diffTab = "Result"; renderCompare(); };
+    const tr = el("tr", "", {className: "pick" + (r.different ? " differs" : ""), tabIndex: 0, title: "Show these inputs", onclick: open, onkeydown: e => { if (e.key === "Enter") open(); }});
+    tr.append(el("td", cut(r.key, 200)), ...(changes ? [r.list.length] : [r.list.length, r.list.length - r.different, r.different]).map(n => el("td", n.toLocaleString(), {className: "num"})));
+    table.append(tr);
+  }
+  box.append(rows.length ? table : el("p", "Every result is the same in A and B."));
+  if (rows.length > 200) box.append(el("p", `Showing the first 200 of ${rows.length.toLocaleString()} values.`));
+  if (different) box.append(el("p"), el("button", "Show the different ones", {onclick: () => { onlyDifferent = true; caseFilter = null; diffTab = "Result"; renderCompare(); }}));
+  return box;
+}
+let onlyDifferent = true;
+function casesTable(differs) {
+  const box = el("div"), label = el("label"), check = el("input", "", {type: "checkbox", checked: onlyDifferent, onchange: () => { onlyDifferent = check.checked; renderCompare(); }});
+  label.append(check, " Only show different results. Click a row for details."); label.style.cssText = "display:block;margin:8px 0";
+  const short = c => { const t = !c || !c.defined ? answer(c) : JSON.stringify(c.result); return t.length > 160 ? t.slice(0, 160) + "…" : t; };
+  const rows = pairs.map((p, i) => [p, i]).filter(([p]) => (!onlyDifferent || differs(p)) && (!caseFilter || caseFilter.only.has(p)));
+  const table = el("table", "", {className: "cases"}), head = el("tr"); head.append(el("th", "Input"), el("th", "A"), el("th", "B")); table.append(head);
+  for (const [p, i] of rows.slice(0, 500)) {
+    const pick = () => { chosen = i; renderCompare(); };
+    const tr = el("tr", "", {className: "pick" + (differs(p) ? " differs" : "") + (i === chosen ? " chosen" : ""), tabIndex: 0, onclick: pick, onkeydown: e => { if (e.key === "Enter") pick(); }});
+    tr.append(el("td", p.name), el("td", short(p.a)), el("td", short(p.b))); table.append(tr);
+    if (i === chosen) { const td = el("td", "", {colSpan: 3}), row = el("tr"); td.append(diffTable(answer(p.a), answer(p.b))); row.append(td); table.append(row); }
+  }
+  box.append(label);
+  if (caseFilter) box.append(el("p", `Only inputs with ${caseFilter.text} `), el("button", "Show all inputs", {onclick: () => { caseFilter = null; renderCompare(); }}));
+  box.append(rows.length ? table : el("p", "Every result is the same in A and B."));
+  if (rows.length > 500) box.append(el("p", `Showing the first 500 of ${rows.length}.`));
+  return box;
+}
+
+// ── API page ──
+function startDocs() {
+  const example = repo.examples[0], input = example.input, query = example.query || repo.default_query;
+  const file = example.policy in repo.policies ? example.policy : Object.keys(repo.policies)[0] ?? "example.rego", dataFile = example.data in repo.data ? example.data : Object.keys(repo.data)[0] ?? "example.json";
+  // Runs as it is: version b is the saved policy with a comment on top.
+  const own = {[file]: "# your version of the whole file\n" + (repo.policies[file] ?? "package example\n")};
+  const names = [...flatten({input}).keys()], field = names[1] ?? names[0], other = {...input, [Object.keys(input)[0] ?? "example"]: "another value"};
+  const code = text => el("code", text), p = (...parts) => { const e = el("p"); e.append(...parts); return e; };
+  const table = rows => { const t = el("table"); for (const [k, v] of rows) { const tr = el("tr"), a = el("td"), b = el("td", v); a.append(code(k)); tr.append(a, b); t.append(tr); } return t; };
+  $("docs").append(
+    p("Everything this playground does can also be called from scripts. Send the playground token as a Bearer token. Nothing you send is saved."),
+    p("Apps that need real access decisions should call OPA itself, at " + opaOrigin() + " with an OPA client token. See the API call tab on the Playground page."),
+    ...codeBlock("Test one input: POST /api/eval", playgroundCurl("/api/eval", {query, input})),
+    p("Returns ", code("defined"), ", ", code("result"), ", ", code("lint"), " (strict check) and ", code("coverage"), "."),
+    ...codeBlock("Test many inputs: POST /api/eval-many", playgroundCurl("/api/eval-many", {query, input: [{name: "First", input}, {name: "Second", input: other}]})),
+    p("Returns ", code("cases"), ", one per input, in the same order."),
+    ...codeBlock("Compare two versions: POST /api/compare", playgroundCurl("/api/compare", {query, group_by: field, input: [input], a: {}, b: {policies: own}})),
+    p("An empty ", code("a"), " means the saved version. Returns how many results are the same and different, which result fields changed, and the results that differ."),
+    ...codeBlock("Get the saved policies, data and examples: GET /api/files", playgroundCurl("/api/files", null, "GET")),
+    ...codeBlock("Format a policy: POST /api/fmt", playgroundCurl("/api/fmt", {policy: "package example\nallow   if   true"})),
+    ...codeBlock("List the input fields and data a policy uses: POST /api/uses", playgroundCurl("/api/uses", {policy: "package example\n\nallow if input.user.role in data.example.roles"})),
+    el("h2", "Fields you can send"),
+    table([["input", "Required. One input, a list, or {\"calls\": [...]}. For /api/compare: once for both, or inside a and b"],
+      ["query", "Which rule to ask for. Default: " + repo.default_query],
+      ["policies", `Your versions of policy files, by name, for example {"${file}": "package ..."}. Other files stay as saved`],
+      ["data", `Your versions of data files, by name, for example {"${dataFile}": {...}}. Other files stay as saved`],
+      ["a, b", "/api/compare only. The two versions, each with its own input, policies, data or query"],
+      ["group_by", "/api/compare only. Count by a field, for example " + field + " or result"],
+      ["only_different", "/api/compare only. false also lists results that are the same. Default: true"],
+      ["limit", "/api/compare only. How many results to list. Default: 100. The counts always cover everything"]]),
+    el("h2", "Errors"),
+    table([["400", "Something is wrong in the request, policy, data or input. The error field says what"], ["401", "Wrong or missing token"],
+      ["413", "The request is larger than 10 MB. Split the inputs over several calls"], ["415", "The header Content-Type: application/json is missing"]]));
+}
+
+// ── Live reload (only with LIVE_RELOAD=1) ──
+// Files changed on disk replace the ones here, except those edited in this page.
+function takeFresh(target, old) {
+  for (const g of ["policies", "data"]) {
+    const kept = Object.entries(target[g]).filter(([f, text]) => text !== old[g][f]);
+    target[g] = {...clone(repo[g]), ...Object.fromEntries(kept)};
+  }
+}
+async function followDisk() {
+  const {version} = await (await fetch("/api/version")).json();
+  if (!version || version === repo.version) return;
+  const fresh = await api("/api/files");
+  if (fresh.error) return;
+  const old = repo, shown = $("example").value, name = old.examples[shown]?.name, sameInput = ed.input.getValue() === exampleInput();
+  repo = received(fresh);
+  for (const target of [edits, sides.A, sides.B]) takeFresh(target, old);
+  if (JSON.stringify(old.examples) !== JSON.stringify(repo.examples)) {
+    listExamples($("example"));
+    $("example").value = Math.max(repo.examples.findIndex(e => e.name === name), 0);
+    if (sameInput) { loading = true; ed.input.setValue(exampleInput()); loading = false; }
+  }
+  for (const [kind, group] of [["policy", "policies"], ["data", "data"]]) {
+    options($(kind + "File"), group);
+    if (ed[kind].getValue() !== (edits[group][$(kind + "File").value] ?? "")) {
+      const at = ed[kind].getScrollInfo(); open(kind); ed[kind].scrollTo(at.left, at.top);
+    }
+  }
+  for (const n in sides) {
+    const [group, ...path] = sides[n].file.value.split("/"), text = sides[n][group]?.[path.join("/")];
+    if (text === undefined) { resetSide(sides[n]); continue; }
+    listFiles(sides[n]);
+    if (sides[n].code.getValue() !== text) openFile(sides[n]);
+  }
+  run();
+  if (sides.A.result) compareNow();
+}
+
+// ── Menu ──
+function showMenu(open) { $("menuItems").hidden = !open; $("menuButton").setAttribute("aria-expanded", open); }
+$("menuButton").onclick = () => showMenu($("menuItems").hidden);
+document.addEventListener("click", e => { if (!e.target.closest("#menuButton")) showMenu(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") showMenu(false); });
+function showPage() {
+  const compare = location.hash === "#compare", docs = location.hash === "#docs", play = !compare && !docs;
+  main.hidden = !play; $("compare").hidden = !compare; $("docs").hidden = !docs;
+  for (const e of document.querySelectorAll(".onlyPlay")) e.hidden = !play;
+  $("title").textContent = compare ? "Compare two versions" : docs ? "Playground API" : "OPA Rego Playground";
+  for (const a of $("menuItems").children) a.toggleAttribute("aria-current", a.hash === (play ? "#playground" : location.hash));
+  if (compare && !sides.A.result) compareNow();
+}
+addEventListener("hashchange", () => { if (repo && sides.A) showPage(); });
+(async () => {
+  repo = await api("/api/files");
+  if (repo.error) { $("output").textContent = repo.error; return; }
+  received(repo);
+  edits = clone({policies: repo.policies, data: repo.data});
+  options($("policyFile"), "policies"); options($("dataFile"), "data");
+  listExamples($("example"));
+  loadExample();
+  startCompare(); startDocs(); showPage();
+  if (repo.version) (async () => {
+    for (;;) { await new Promise(done => setTimeout(done, 1500)); await followDisk().catch(() => {}); }
+  })();
+})();
+</script>
+</body>
+</html>

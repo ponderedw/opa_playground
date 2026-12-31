@@ -1,0 +1,10 @@
+services:
+  files:
+    url: http://bundles:8080
+bundles:
+  sample:
+    service: files
+    resource: bundle.tar.gz
+    polling:
+      min_delay_seconds: 1
+      max_delay_seconds: 1

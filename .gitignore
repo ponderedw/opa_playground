@@ -1,0 +1,9 @@
+.env
+__pycache__
+*.log
+.DS_Store
+.venv
+
+# Your own policies for docker-compose.prod.yml.
+/policies
+/data

@@ -1,0 +1,10 @@
+{
+  "jobs": {
+    "teacher": {"title": "Teacher", "actions": ["view", "suggest", "publish"]},
+    "counselor": {"title": "Counselor", "actions": ["view"]},
+    "principal": {"title": "Principal", "actions": ["view", "suggest", "publish"], "sees_drafts": true},
+    "district_analyst": {"title": "District analyst", "actions": ["view"]},
+    "librarian": {"title": "Librarian", "actions": ["view", "suggest", "publish"]},
+    "substitute_teacher": {"title": "Substitute teacher", "actions": ["view", "suggest"]}
+  }
+}

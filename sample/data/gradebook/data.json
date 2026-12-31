@@ -1,0 +1,17 @@
+{
+  "jobs": {
+    "teacher": {"title": "Teacher", "scope": "own_classes"},
+    "counselor": {"title": "Counselor", "scope": "grade_level"},
+    "principal": {"title": "Principal", "scope": "school"},
+    "district_analyst": {"title": "District analyst", "scope": "all", "hide": ["student_name"]},
+    "librarian": {"title": "Librarian", "scope": "none"},
+    "substitute_teacher": {"title": "Substitute teacher", "scope": "none"}
+  },
+  "scopes": {
+    "own_classes": {"text": "own classes", "listed_in": "classes"},
+    "grade_level": {"text": "one grade level at their school", "same_as_user": ["school", "grade_level"]},
+    "school": {"text": "every class at their school", "same_as_user": ["school"]},
+    "all": {"text": "all classes", "same_as_user": []},
+    "none": {"text": "no grades"}
+  }
+}

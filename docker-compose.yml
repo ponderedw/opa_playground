@@ -1,0 +1,61 @@
+# The local try-out: the playground with a made-up school district, and a real OPA
+# that answers from the same files.
+#
+#   docker compose up -d --build --wait    then open http://localhost:4180
+services:
+  playground:
+    build: .
+    ports: ["127.0.0.1:${PLAYGROUND_PORT:-4180}:8080"]
+    environment:
+      PLAYGROUND_TOKEN: ${PLAYGROUND_TOKEN:-local-only-token}
+      POLICY_DIR: /sample/policies
+      DATA_DIR: /sample/data
+      EXAMPLES_FILE: /sample/examples.json
+      DEFAULT_QUERY: data.maple.decision
+      CASE_ID_PATHS: input.user.id,input.resource.app
+      # As the browser and your terminal reach the OPA below.
+      OPA_URL: http://localhost:${OPA_PORT:-4181}
+      LIVE_RELOAD: "1"
+    volumes:
+      - ./sample:/sample:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # A plain OPA without access control, so only this computer can reach it.
+  opa:
+    build:
+      context: .
+      target: opa
+    user: "1000:1000"
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "--log-level=error", "--config-file=/config/opa.yaml"]
+    ports: ["127.0.0.1:${OPA_PORT:-4181}:8181"]
+    depends_on: [bundles]
+    volumes:
+      - ./local/opa.yaml:/config/opa.yaml:ro
+    healthcheck:
+      # The image has no shell or curl, but OPA can ask itself. ?bundles: ready once the sample is loaded.
+      test: ["CMD", "/opa", "eval", "--fail", "{1 | http.send({\"method\": \"GET\", \"url\": \"http://127.0.0.1:8181/health?bundles\"}).status_code == 200}[1]"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Hands the sample files to OPA. Not reachable from outside.
+  bundles:
+    image: python:3.14-alpine
+    command: ["python", "-u", "/bundle_server.py"]
+    user: "1000:1000"
+    init: true   # stop at once instead of after 10 seconds
+    environment:
+      POLICY_DIR: /sample/policies
+      DATA_DIR: /sample/data
+    volumes:
+      - ./local/bundle_server.py:/bundle_server.py:ro
+      - ./sample:/sample:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

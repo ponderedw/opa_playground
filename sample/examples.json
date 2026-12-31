@@ -1,0 +1,223 @@
+[
+  {
+    "group": "Gradebook",
+    "name": "Teacher: sees own classes",
+    "query": "data.maple.decision",
+    "policy": "maple/gradebook/policy.rego",
+    "data": "gradebook/data.json",
+    "input": {
+      "user": {"id": "p-014", "job": "teacher", "classes": ["math-7a", "math-7b"], "contract_end": "2027-06-30"},
+      "resource": {"app": "gradebook"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Teacher: sees own classes", "result": {"scope": "own_classes", "classes": ["math-7a", "math-7b"], "hide": []}}
+  },
+  {
+    "group": "Gradebook",
+    "name": "Counselor: sees grade 7 at their school",
+    "query": "data.maple.decision",
+    "policy": "maple/gradebook/policy.rego",
+    "data": "gradebook/data.json",
+    "input": {
+      "user": {"id": "p-021", "job": "counselor", "school": "oak-street", "grade_level": 7, "contract_end": "2027-06-30"},
+      "resource": {"app": "gradebook"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Counselor: sees one grade level at their school", "result": {"scope": "grade_level", "classes": ["biology-7a", "math-7a", "math-7b"], "hide": []}}
+  },
+  {
+    "group": "Gradebook",
+    "name": "Principal: sees every class at their school",
+    "query": "data.maple.decision",
+    "policy": "maple/gradebook/policy.rego",
+    "data": "gradebook/data.json",
+    "input": {
+      "user": {"id": "p-032", "job": "principal", "school": "lakeview", "contract_end": "2027-06-30"},
+      "resource": {"app": "gradebook"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Principal: sees every class at their school", "result": {"scope": "school", "classes": ["art-7c", "biology-8c", "english-8c", "math-7c"], "hide": []}}
+  },
+  {
+    "group": "Gradebook",
+    "name": "District analyst: sees all classes, no student names",
+    "query": "data.maple.decision",
+    "policy": "maple/gradebook/policy.rego",
+    "data": "gradebook/data.json",
+    "input": {
+      "user": {"id": "p-040", "job": "district_analyst", "contract_end": "2027-06-30"},
+      "resource": {"app": "gradebook"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "District analyst: sees all classes", "result": {"scope": "all", "classes": ["algebra-9a", "art-7c", "biology-7a", "biology-8c", "chemistry-9a", "english-8a", "english-8c", "geometry-10a", "history-10a", "math-7a", "math-7b", "math-7c"], "hide": ["student_name"]}}
+  },
+  {
+    "group": "Gradebook",
+    "name": "Substitute teacher: contract is valid",
+    "query": "data.maple.decision",
+    "policy": "maple/gradebook/policy.rego",
+    "data": "gradebook/data.json",
+    "input": {
+      "user": {"id": "p-051", "job": "substitute_teacher", "covering": ["english-8a"], "contract_end": "2026-03-31"},
+      "resource": {"app": "gradebook"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Refused: the job substitute_teacher has no access to grades", "result": null}
+  },
+  {
+    "group": "Gradebook",
+    "name": "Substitute teacher: contract is over",
+    "query": "data.maple.decision",
+    "policy": "maple/gradebook/policy.rego",
+    "data": "gradebook/data.json",
+    "input": {
+      "user": {"id": "p-052", "job": "substitute_teacher", "covering": ["algebra-9a"], "contract_end": "2025-12-31"},
+      "resource": {"app": "gradebook"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Refused: the contract ended on 2025-12-31; the job substitute_teacher has no access to grades", "result": null}
+  },
+  {
+    "group": "Gradebook",
+    "name": "Refused: librarian has no access to grades",
+    "query": "data.maple.decision",
+    "policy": "maple/gradebook/policy.rego",
+    "data": "gradebook/data.json",
+    "input": {
+      "user": {"id": "p-063", "job": "librarian", "school": "riverside", "contract_end": "2027-06-30"},
+      "resource": {"app": "gradebook"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Refused: the job librarian has no access to grades", "result": null}
+  },
+  {
+    "group": "Gradebook",
+    "name": "Refused: contract ended",
+    "query": "data.maple.decision",
+    "policy": "maple/gradebook/policy.rego",
+    "data": "gradebook/data.json",
+    "input": {
+      "user": {"id": "p-015", "job": "teacher", "classes": ["history-10a"], "contract_end": "2025-12-31"},
+      "resource": {"app": "gradebook"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Refused: the contract ended on 2025-12-31", "result": null}
+  },
+  {
+    "group": "Gradebook",
+    "name": "Refused: no contract end date",
+    "query": "data.maple.decision",
+    "policy": "maple/gradebook/policy.rego",
+    "data": "gradebook/data.json",
+    "input": {
+      "user": {"id": "p-016", "job": "teacher", "classes": ["geometry-10a"]},
+      "resource": {"app": "gradebook"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Refused: the contract end date or today's date is missing", "result": null}
+  },
+  {
+    "group": "Gradebook",
+    "name": "Refused: teacher without classes",
+    "query": "data.maple.decision",
+    "policy": "maple/gradebook/policy.rego",
+    "data": "gradebook/data.json",
+    "input": {
+      "user": {"id": "p-017", "job": "teacher", "classes": [], "contract_end": "2027-06-30"},
+      "resource": {"app": "gradebook"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Refused: no class matches this person", "result": null}
+  },
+  {
+    "group": "Gradebook",
+    "name": "Refused: unknown job",
+    "query": "data.maple.decision",
+    "policy": "maple/gradebook/policy.rego",
+    "data": "gradebook/data.json",
+    "input": {
+      "user": {"id": "p-070", "job": "volunteer", "school": "oak-street", "contract_end": "2027-06-30"},
+      "resource": {"app": "gradebook"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Refused: unknown job volunteer", "result": null}
+  },
+  {
+    "group": "Lesson library",
+    "name": "Teacher: can view, suggest and publish",
+    "query": "data.maple.decision",
+    "policy": "maple/lessons/policy.rego",
+    "data": "lessons/data.json",
+    "input": {
+      "user": {"id": "p-014", "job": "teacher", "classes": ["math-7a", "math-7b"], "contract_end": "2027-06-30"},
+      "resource": {"app": "lessons", "status": "published", "author": "p-018"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Teacher: can view, suggest, publish", "result": {"actions": ["view", "suggest", "publish"]}}
+  },
+  {
+    "group": "Lesson library",
+    "name": "Counselor: can only view",
+    "query": "data.maple.decision",
+    "policy": "maple/lessons/policy.rego",
+    "data": "lessons/data.json",
+    "input": {
+      "user": {"id": "p-021", "job": "counselor", "school": "oak-street", "grade_level": 7, "contract_end": "2027-06-30"},
+      "resource": {"app": "lessons", "status": "published", "author": "p-018"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Counselor: can view", "result": {"actions": ["view"]}}
+  },
+  {
+    "group": "Lesson library",
+    "name": "Draft: its author sees it",
+    "query": "data.maple.decision",
+    "policy": "maple/lessons/policy.rego",
+    "data": "lessons/data.json",
+    "input": {
+      "user": {"id": "p-051", "job": "substitute_teacher", "contract_end": "2026-03-31"},
+      "resource": {"app": "lessons", "status": "draft", "author": "p-051"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Substitute teacher: can view, suggest", "result": {"actions": ["view", "suggest"]}}
+  },
+  {
+    "group": "Lesson library",
+    "name": "Draft: a principal sees it",
+    "query": "data.maple.decision",
+    "policy": "maple/lessons/policy.rego",
+    "data": "lessons/data.json",
+    "input": {
+      "user": {"id": "p-032", "job": "principal", "school": "lakeview", "contract_end": "2027-06-30"},
+      "resource": {"app": "lessons", "status": "draft", "author": "p-018"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Principal: can view, suggest, publish", "result": {"actions": ["view", "suggest", "publish"]}}
+  },
+  {
+    "group": "Lesson library",
+    "name": "Refused: draft by someone else",
+    "query": "data.maple.decision",
+    "policy": "maple/lessons/policy.rego",
+    "data": "lessons/data.json",
+    "input": {
+      "user": {"id": "p-014", "job": "teacher", "classes": ["math-7a", "math-7b"], "contract_end": "2027-06-30"},
+      "resource": {"app": "lessons", "status": "draft", "author": "p-018"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Refused: this lesson plan is a draft by someone else", "result": null}
+  },
+  {
+    "group": "Lesson library",
+    "name": "Refused: unknown app",
+    "query": "data.maple.decision",
+    "policy": "maple/lessons/policy.rego",
+    "data": "lessons/data.json",
+    "input": {
+      "user": {"id": "p-014", "job": "teacher", "classes": ["math-7a", "math-7b"], "contract_end": "2027-06-30"},
+      "resource": {"app": "cafeteria"},
+      "today": "2026-01-15"
+    },
+    "expect": {"comment": "Refused: unknown app", "result": null}
+  }
+]

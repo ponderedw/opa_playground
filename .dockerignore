@@ -1,0 +1,11 @@
+.git
+.github
+.claude
+.env
+.venv
+**/__pycache__
+**/.DS_Store
+local
+/policies
+/data
+docker-compose*.yml

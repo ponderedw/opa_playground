@@ -1,0 +1,23 @@
+{
+  "name": "Maple Valley",
+  "schools": {
+    "oak-street": {"name": "Oak Street Middle", "grade_levels": [7, 8]},
+    "lakeview": {"name": "Lakeview Academy", "grade_levels": [7, 8]},
+    "riverside": {"name": "Riverside High", "grade_levels": [9, 10]}
+  },
+  "subjects": ["Math", "Science", "Humanities", "Arts"],
+  "classes": {
+    "math-7a": {"school": "oak-street", "grade_level": 7, "subject": "Math"},
+    "math-7b": {"school": "oak-street", "grade_level": 7, "subject": "Math"},
+    "biology-7a": {"school": "oak-street", "grade_level": 7, "subject": "Science"},
+    "english-8a": {"school": "oak-street", "grade_level": 8, "subject": "Humanities"},
+    "math-7c": {"school": "lakeview", "grade_level": 7, "subject": "Math"},
+    "art-7c": {"school": "lakeview", "grade_level": 7, "subject": "Arts"},
+    "biology-8c": {"school": "lakeview", "grade_level": 8, "subject": "Science"},
+    "english-8c": {"school": "lakeview", "grade_level": 8, "subject": "Humanities"},
+    "algebra-9a": {"school": "riverside", "grade_level": 9, "subject": "Math"},
+    "chemistry-9a": {"school": "riverside", "grade_level": 9, "subject": "Science"},
+    "geometry-10a": {"school": "riverside", "grade_level": 10, "subject": "Math"},
+    "history-10a": {"school": "riverside", "grade_level": 10, "subject": "Humanities"}
+  }
+}

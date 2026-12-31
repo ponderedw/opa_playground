@@ -1,0 +1,36 @@
+# The published playground on its own, with your policies.
+# Needs a .env (see .env.example) with at least PLAYGROUND_TOKEN.
+#
+#   docker compose -f docker-compose.prod.yml up -d --wait    also updates to the latest image
+name: opa-playground-prod
+
+services:
+  playground:
+    # Set PLAYGROUND_VERSION, such as 0.1.0, to stay on one version.
+    image: ${PLAYGROUND_IMAGE:-pondered/opa-playground}:${PLAYGROUND_VERSION:-latest}
+    pull_policy: ${PLAYGROUND_PULL:-always}
+    restart: unless-stopped
+    environment:
+      PLAYGROUND_TOKEN: ${PLAYGROUND_TOKEN:?Set PLAYGROUND_TOKEN in .env}
+      POLICY_DIR: /policies
+      DATA_DIR: /data
+      # A path inside the container, such as /data/examples.json.
+      EXAMPLES_FILE: ${EXAMPLES_FILE:-}
+      DEFAULT_QUERY: ${DEFAULT_QUERY:-}
+      CASE_ID_PATHS: ${CASE_ID_PATHS:-}
+      OPA_URL: ${OPA_URL:-}
+      LIVE_RELOAD: ${LIVE_RELOAD:-}
+    ports:
+      # Plain HTTP, so only for an HTTPS proxy on this machine. For one elsewhere: PLAYGROUND_LISTEN=0.0.0.0:4180
+      - "${PLAYGROUND_LISTEN:-127.0.0.1:4180}:8080"
+    volumes:
+      - ${POLICY_PATH:-./policies}:/policies:ro
+      # Without DATA_PATH, data files are looked for next to the policies.
+      - ${DATA_PATH:-${POLICY_PATH:-./policies}}:/data:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Policies typed here run on this machine: keep a runaway one small.
+    mem_limit: 1g
+    pids_limit: 200
